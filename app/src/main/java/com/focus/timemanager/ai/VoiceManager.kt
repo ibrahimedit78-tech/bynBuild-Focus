@@ -82,7 +82,7 @@ class VoiceManager(private val context: Context) {
             }
             override fun onResults(results: Bundle?) {
                 _isListening.value = false
-                val matches = results?.getStringArrayList(RecognizerIntent.RESULTS_RECOGNITION)
+                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = matches?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotBlank()) {
                     onResult(text)
