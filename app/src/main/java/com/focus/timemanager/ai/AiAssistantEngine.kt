@@ -270,9 +270,9 @@ class AiAssistantEngine(private val repository: FocusRepository) {
 
         return ChatMessage(
             isUser = false,
-            text = "يمكنني مساعدتك في تنظيم يومك! جرّب أن تكتب مثلاً:
-«اليوم عندي واجبات رياضيات 40 دقيقة، وحفظ قرآن 30 دقيقة، وقراءة قصة إنجليزية 25 دقيقة»
-أو قل: «اليوم أشعر بالتعب، خفف جدولي»."
+            text = "يمكنني مساعدتك في تنظيم يومك! جرّب أن تكتب مثلاً:\n" +
+                "«اليوم عندي واجبات رياضيات 40 دقيقة، وحفظ قرآن 30 دقيقة، وقراءة قصة إنجليزية 25 دقيقة»\n" +
+                "أو قل: «اليوم أشعر بالتعب، خفف جدولي»."
         )
     }
 
@@ -293,8 +293,7 @@ class AiAssistantEngine(private val repository: FocusRepository) {
             .replace("عندي", "")
             .trim()
 
-        val rawSegments = text.split(Regex("[،,
-]+|\s+و(?=\S{3,})"))
+        val rawSegments = text.split(Regex("[،,\\n]+|\\s+و(?=\\S{3,})"))
             .map { it.trim() }
             .filter { it.length >= 2 }
 
@@ -304,9 +303,9 @@ class AiAssistantEngine(private val repository: FocusRepository) {
         for (seg in rawSegments) {
             val explicitMin = extractMinutes(seg)
             val cleanTitle = seg
-                .replace(Regex("\d+\s*(دقيقة|دقائق|دقيقه|ساعة|ساعات|ساعه|د)"), "")
+                .replace(Regex("\\d+\\s*(دقيقة|دقائق|دقيقه|ساعة|ساعات|ساعه|د)"), "")
                 .replace(Regex("(لمدة|مدة|نصف ساعة|ساعة ونصف|ربع ساعة)"), "")
-                .replace(Regex("^و\s*"), "")
+                .replace(Regex("^و\\s*"), "")
                 .trim(' ', '.', '،', '-')
 
             if (cleanTitle.length < 2) continue
@@ -341,12 +340,12 @@ class AiAssistantEngine(private val repository: FocusRepository) {
         if (text.contains("نصف ساعة") || text.contains("نص ساعة") || text.contains("نصف ساعه")) return 30
         if (text.contains("ربع ساعة") || text.contains("ربع ساعه")) return 15
 
-        val hourMatch = Regex("(\d+)\s*(ساعة|ساعات|ساعه)").find(text)
+        val hourMatch = Regex("(\\d+)\\s*(ساعة|ساعات|ساعه)").find(text)
         if (hourMatch != null) {
             val hours = hourMatch.groupValues[1].toIntOrNull() ?: 1
             return (hours * 60).coerceIn(5, 360)
         }
-        val minMatch = Regex("(\d+)\s*(دقيقة|دقائق|دقيقه|د)").find(text)
+        val minMatch = Regex("(\\d+)\\s*(دقيقة|دقائق|دقيقه|د)").find(text)
         if (minMatch != null) {
             return minMatch.groupValues[1].toIntOrNull()?.coerceIn(5, 360)
         }
