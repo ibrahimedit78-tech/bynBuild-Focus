@@ -49,15 +49,19 @@ class FocusRepository(private val context: Context) {
                 )
             )
         )
-        persist(initial)
+        saveToDisk(initial)
         return initial
+    }
+
+    private fun saveToDisk(newData: FocusAppData) {
+        runCatching {
+            dataFile.writeText(json.encodeToString(newData), Charsets.UTF_8)
+        }
     }
 
     private fun persist(newData: FocusAppData) {
         _data.value = newData
-        runCatching {
-            dataFile.writeText(json.encodeToString(newData), Charsets.UTF_8)
-        }
+        saveToDisk(newData)
     }
 
     fun todayIso(): String {
