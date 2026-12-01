@@ -17,6 +17,7 @@ class VoiceManager(private val context: Context) {
     private var speechRecognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
+    private var pendingSpeakText: String? = null
 
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening.asStateFlow()
@@ -24,23 +25,38 @@ class VoiceManager(private val context: Context) {
     private val _voiceError = MutableStateFlow<String?>(null)
     val voiceError: StateFlow<String?> = _voiceError.asStateFlow()
 
-    init {
-        tts = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val res = tts?.setLanguage(Locale("ar"))
-                ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+    private fun ensureTtsInitialized() {
+        if (tts != null) return
+        runCatching {
+            tts = TextToSpeech(context.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val res = runCatching { tts?.setLanguage(Locale("ar")) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                    ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+                    val queued = pendingSpeakText
+                    pendingSpeakText = null
+                    if (ttsReady && !queued.isNullOrBlank()) {
+                        runCatching {
+                            tts?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "focus_tts_${System.currentTimeMillis()}")
+                        }
+                    }
+                }
             }
         }
     }
 
     fun startListening(onResult: (String) -> Unit) {
         _voiceError.value = null
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+        val available = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
+        if (!available) {
             _voiceError.value = "خدمة التعرف الصوتي غير متوفرة على هذا الجهاز."
             return
         }
         stopListening()
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        if (recognizer == null) {
+            _voiceError.value = "تعذّر تهيئة التعرف الصوتي."
+            return
+        }
         speechRecognizer = recognizer
 
         recognizer.setRecognitionListener(object : RecognitionListener {
@@ -66,7 +82,7 @@ class VoiceManager(private val context: Context) {
             }
             override fun onResults(results: Bundle?) {
                 _isListening.value = false
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val matches = results?.getStringArrayList(RecognizerIntent.RESULTS_RECOGNITION)
                 val text = matches?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotBlank()) {
                     onResult(text)
@@ -98,18 +114,26 @@ class VoiceManager(private val context: Context) {
     }
 
     fun speak(text: String) {
-        if (!ttsReady || text.isBlank()) return
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "focus_tts_${System.currentTimeMillis()}")
+        if (text.isBlank()) return
+        if (tts == null) {
+            pendingSpeakText = text
+            ensureTtsInitialized()
+            return
+        }
+        if (!ttsReady) return
+        runCatching {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "focus_tts_${System.currentTimeMillis()}")
+        }
     }
 
     fun stopSpeaking() {
-        tts?.stop()
+        runCatching { tts?.stop() }
     }
 
     fun release() {
         stopListening()
-        tts?.stop()
-        tts?.shutdown()
+        runCatching { tts?.stop() }
+        runCatching { tts?.shutdown() }
         tts = null
     }
 }

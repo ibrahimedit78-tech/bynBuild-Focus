@@ -19,6 +19,7 @@ import com.focus.timemanager.data.TaskStatus
 import com.focus.timemanager.data.UserSettings
 import com.focus.timemanager.focus.FocusSessionManager
 import com.focus.timemanager.focus.PermissionHelper
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,8 +45,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         refreshInstalledApps()
     }
 
+    private val safeHandler = CoroutineExceptionHandler { _, _ -> }
+
     fun refreshInstalledApps() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO + safeHandler) {
             _installedApps.value = PermissionHelper.getInstalledLaunchableApps(getApplication())
         }
     }

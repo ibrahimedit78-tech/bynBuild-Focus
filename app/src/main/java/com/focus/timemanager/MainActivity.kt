@@ -23,10 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -49,15 +51,23 @@ import com.focus.timemanager.ui.screens.WelcomeScreen
 import com.focus.timemanager.ui.theme.FocusGreen
 import com.focus.timemanager.ui.theme.FocusNavyCard
 import com.focus.timemanager.ui.theme.FocusNavySurface
-import com.focus.timemanager.ui.theme.FocusTextLight
 import com.focus.timemanager.ui.theme.FocusTextMuted
 import com.focus.timemanager.ui.theme.FocusTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val vmFactory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return FocusViewModel(application) as T
+            }
+        }
+        val focusViewModel = ViewModelProvider(this, vmFactory)[FocusViewModel::class.java]
+
         setContent {
-            FocusRootApp()
+            FocusRootApp(viewModel = focusViewModel)
         }
     }
 }
@@ -65,7 +75,7 @@ class MainActivity : ComponentActivity() {
 private data class BottomTab(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
-private fun FocusRootApp(viewModel: FocusViewModel = viewModel()) {
+private fun FocusRootApp(viewModel: FocusViewModel) {
     val data by viewModel.appData.collectAsState()
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -87,15 +97,19 @@ private fun FocusRootApp(viewModel: FocusViewModel = viewModel()) {
         micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    val tabs = listOf(
-        BottomTab("home", "الرئيسية", Icons.Rounded.Home),
-        BottomTab("schedule", "الجدول", Icons.Rounded.CalendarToday),
-        BottomTab("assistant", "المساعد", Icons.Rounded.AutoAwesome),
-        BottomTab("routine", "الروتين", Icons.Rounded.Repeat),
-        BottomTab("settings", "الإعدادات", Icons.Rounded.Settings)
-    )
+    val tabs = remember {
+        listOf(
+            BottomTab("home", "الرئيسية", Icons.Rounded.Home),
+            BottomTab("schedule", "الجدول", Icons.Rounded.CalendarToday),
+            BottomTab("assistant", "المساعد", Icons.Rounded.AutoAwesome),
+            BottomTab("routine", "الروتين", Icons.Rounded.Repeat),
+            BottomTab("settings", "الإعدادات", Icons.Rounded.Settings)
+        )
+    }
     val showBottomBar = currentRoute in tabs.map { it.route }
-    val startDestination = if (data.settings.onboardingCompleted) "home" else "welcome"
+    val startDestination = remember {
+        if (data.settings.onboardingCompleted) "home" else "welcome"
+    }
 
     FocusTheme(themeIndex = data.settings.colorThemeIndex) {
         Scaffold(

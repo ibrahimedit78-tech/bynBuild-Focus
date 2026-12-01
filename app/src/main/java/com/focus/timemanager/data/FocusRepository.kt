@@ -35,7 +35,7 @@ class FocusRepository(private val context: Context) {
             if (loaded != null) return loaded
         }
 
-        val defaultEssential = PermissionHelper.detectDefaultEssentialPackages(context)
+        val defaultEssential = runCatching { PermissionHelper.detectDefaultEssentialPackages(context) }.getOrDefault(emptyList())
         val initial = FocusAppData(
             settings = UserSettings(
                 essentialAllowedPackages = defaultEssential
@@ -237,7 +237,7 @@ class FocusRepository(private val context: Context) {
 
     fun clearAllUserData() {
         secureKeyStore.clearAll()
-        val defaultEssential = PermissionHelper.detectDefaultEssentialPackages(context)
+        val defaultEssential = runCatching { PermissionHelper.detectDefaultEssentialPackages(context) }.getOrDefault(emptyList())
         persist(
             FocusAppData(
                 settings = UserSettings(essentialAllowedPackages = defaultEssential),

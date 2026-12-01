@@ -94,20 +94,24 @@ object PermissionHelper {
     }
 
     fun getInstalledLaunchableApps(context: Context): List<InstalledAppInfo> {
-        val pm = context.packageManager
-        val intent = Intent(Intent.ACTION_MAIN, null).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val resolveInfos = pm.queryIntentActivities(intent, 0)
-        return resolveInfos
-            .mapNotNull { info ->
-                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
-                if (pkg == context.packageName) return@mapNotNull null
-                val label = info.loadLabel(pm)?.toString()?.trim().orEmpty()
-                if (label.isBlank()) null else InstalledAppInfo(pkg, label)
+        return runCatching {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
             }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
+            val resolveInfos = pm.queryIntentActivities(intent, 0)
+            resolveInfos
+                .mapNotNull { info ->
+                    runCatching {
+                        val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                        if (pkg == context.packageName) return@mapNotNull null
+                        val label = info.loadLabel(pm)?.toString()?.trim().orEmpty()
+                        if (label.isBlank()) null else InstalledAppInfo(pkg, label)
+                    }.getOrNull()
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.label.lowercase() }
+        }.getOrDefault(emptyList())
     }
 
     fun getAppLabel(context: Context, packageName: String): String {
